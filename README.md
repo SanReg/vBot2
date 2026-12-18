@@ -68,8 +68,8 @@ Deployment steps are in [docs/deployment.md](docs/deployment.md).
   - Shows your current balance and linked address.
 - `/tip user:<@user> amount:<sats>`
   - Tip another user publicly from your balance.
-- `/rain amount:<sats> maxcount:<n>`
-  - Send sats to recent active users in the current channel (scans up to the last 1000 messages).
+- `/rain amount:<sats> maxcount:<n> [role:<@role>]`
+  - Send sats to recent active users in the current channel (scans up to the last 1000 messages), optionally restricted to users with a specific role.
 - `/drop amount:<sats> messageid:<id or link> reaction:<emoji>`
   - Send `amount` to each user who reacted to a message (any reaction, or only `reaction` if given). Skips bots, yourself and anyone on your blocklist; limited to the first 50 users.
 - `/minedrop amount:<sats> tiles:<2x2|3x3|4x4|5x5> duration:<5m|2h|24h>`

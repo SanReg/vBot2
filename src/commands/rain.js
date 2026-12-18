@@ -6,6 +6,10 @@ const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/am
 const { buildEmbed, safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI } = require('../emoji');
 
+const MAX_MESSAGES_TO_SCAN = 1000;
+const MEMBER_FETCH_BATCH_SIZE = 100;
+const MEMBER_FETCH_TIMEOUT_MS = 15_000;
+
 const data = new SlashCommandBuilder()
   .setName('rain')
   .setDescription('Send sats to recent users in this channel')
@@ -24,20 +28,44 @@ const data = new SlashCommandBuilder()
       .setRequired(true)
       .setMinValue(1)
       .setMaxValue(50)
+  )
+  .addRoleOption((option) =>
+    option
+      .setName('role')
+      .setDescription('Only rain users who have this role')
+      .setRequired(false)
   );
 
-async function getRecentRecipients(channel, excludeId, count, blockedIds) {
+async function fetchMembersByIds(guild, userIds) {
+  const members = new Map();
+
+  for (let i = 0; i < userIds.length; i += MEMBER_FETCH_BATCH_SIZE) {
+    const chunk = userIds.slice(i, i + MEMBER_FETCH_BATCH_SIZE);
+    const fetched = await guild.members.fetch({
+      user: chunk,
+      time: MEMBER_FETCH_TIMEOUT_MS,
+    });
+    for (const [id, member] of fetched) {
+      members.set(id, member);
+    }
+  }
+
+  return members;
+}
+
+async function getRecentRecipients(channel, excludeId, count, blockedIds, roleId = null) {
   const recipients = [];
   const seen = new Set();
   let lastId;
   let fetched = 0;
 
-  while (fetched < 1000 && recipients.length < count) {
+  while (fetched < MAX_MESSAGES_TO_SCAN && recipients.length < count) {
     const batch = await channel.messages.fetch({ limit: 100, before: lastId });
     if (batch.size === 0) break;
     fetched += batch.size;
     lastId = batch.last().id;
 
+    const batchCandidates = [];
     for (const message of batch.values()) {
       if (!message.author || message.author.bot) continue;
       if (message.author.id === excludeId) continue;
@@ -45,10 +73,29 @@ async function getRecentRecipients(channel, excludeId, count, blockedIds) {
       if (seen.has(message.author.id)) continue;
 
       seen.add(message.author.id);
-      recipients.push({ id: message.author.id, username: message.author.username });
+      batchCandidates.push({ id: message.author.id, username: message.author.username });
 
-      if (recipients.length >= count) break;
+      if (!roleId && recipients.length + batchCandidates.length >= count) break;
     }
+
+    if (!roleId) {
+      recipients.push(...batchCandidates);
+    } else if (batchCandidates.length > 0) {
+      const members = await fetchMembersByIds(
+        channel.guild,
+        batchCandidates.map((candidate) => candidate.id)
+      );
+
+      for (const candidate of batchCandidates) {
+        const member = members.get(candidate.id);
+        if (!member || !member.roles.cache.has(roleId)) continue;
+
+        recipients.push(candidate);
+        if (recipients.length >= count) break;
+      }
+    }
+
+    if (batch.size < 100) break;
   }
 
   return recipients;
@@ -57,6 +104,7 @@ async function getRecentRecipients(channel, excludeId, count, blockedIds) {
 async function execute(interaction) {
   const amount = parseAmount(interaction.options.getNumber('amount', true));
   const maxcount = interaction.options.getInteger('maxcount', true);
+  const role = interaction.options.getRole('role');
 
   if (!(await safeDeferReply(interaction, { ephemeral: false }))) return;
 
@@ -72,12 +120,14 @@ async function execute(interaction) {
 
   const preparingEmbed = buildEmbed({
     title: `${EMOJI.rain} Preparing Rain`,
-    description: `${EMOJI.peperain} Scanning channel for active users...`,
+    description: role
+      ? `${EMOJI.peperain} Scanning channel for active users with <@&${role.id}>...`
+      : `${EMOJI.peperain} Scanning channel for active users...`,
     color: 0x8e44ad,
   });
   await safeEditReply(interaction, { embeds: [preparingEmbed] });
 
-  if (!interaction.inGuild() || !interaction.channel || !interaction.channel.isTextBased()) {
+  if (!interaction.inGuild() || !interaction.guild || !interaction.channel || !interaction.channel.isTextBased()) {
     const embed = buildEmbed({
       title: 'Rain Failed ⚠️',
       description: 'Rain can only be used in a server text channel.',
@@ -89,14 +139,22 @@ async function execute(interaction) {
 
   try {
     const blockedIds = await getBlockedIds(interaction.user.id);
-    const recipients = await getRecentRecipients(interaction.channel, interaction.user.id, maxcount, blockedIds);
+    const recipients = await getRecentRecipients(
+      interaction.channel,
+      interaction.user.id,
+      maxcount,
+      blockedIds,
+      role ? role.id : null
+    );
 
     console.log('Rain recipients:', recipients);
 
     if (recipients.length === 0) {
       const embed = buildEmbed({
         title: 'Rain Failed ⚠️',
-        description: 'No recent users found in this channel.',
+        description: role
+          ? `No recent users with <@&${role.id}> found in this channel.`
+          : 'No recent users found in this channel.',
         color: 0xe74c3c,
       });
       await safeEditReply(interaction, { embeds: [embed] });
@@ -129,6 +187,15 @@ async function execute(interaction) {
       ? truncateText(`Other users rained are: ${otherRecipientNames.join(', ')}`, 200)
       : null;
 
+    const summaryLines = [
+      `${EMOJI.purpleflame} Total Amount: ${formatSats(total)}`,
+      `${EMOJI.purpleflame} Per User: ${formatSats(amount)}`,
+      `${EMOJI.purpleflame} Recipients: ${recipients.length} users`,
+    ];
+    if (role) {
+      summaryLines.push(`${EMOJI.purpleflame} Role: <@&${role.id}>`);
+    }
+
     const embed = new EmbedBuilder()
       .setColor(0x8e44ad)
       .setDescription(
@@ -137,9 +204,7 @@ async function execute(interaction) {
           `${interaction.user.toString()} is making it rain!`,
           '',
           `${EMOJI.peperain} **Rain Summary**`,
-          `${EMOJI.purpleflame} Total Amount: ${formatSats(total)}`,
-          `${EMOJI.purpleflame} Per User: ${formatSats(amount)}`,
-          `${EMOJI.purpleflame} Recipients: ${recipients.length} users`,
+          ...summaryLines,
           '',
           `${EMOJI.bump} **Lucky Recipients**`,
           listLines.join('\n'),
@@ -176,4 +241,4 @@ async function execute(interaction) {
   }
 }
 
-module.exports = { data, execute };
+module.exports = { data, execute, getRecentRecipients };
