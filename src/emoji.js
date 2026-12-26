@@ -12,6 +12,7 @@ const EMOJI_ID = {
   pepecute: '1501156277823471686',
   purpleflame: '1501111816334479441',
   bump: '1501113105994879088',
+  djAdi: '1586405430559772865',
 };
 
 // Message-ready form: <:name:id> for static emojis, <a:name:id> for animated ones.
@@ -28,6 +29,7 @@ const EMOJI = {
   purpleflame: `<a:purpleflame:${EMOJI_ID.purpleflame}>`,
   bump: `<a:bump:${EMOJI_ID.bump}>`,
   mineMiss: `<a:joker:${EMOJI_ID.mineMiss}>`,
+  djAdi: `<a:djAdi:${EMOJI_ID.djAdi}>`,
 };
 
 module.exports = { EMOJI, EMOJI_ID };

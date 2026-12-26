@@ -24,11 +24,11 @@ function formatReason(reason) {
   }
 
   if (reason.startsWith('tip:out:')) {
-    return `Tip sent ${EMOJI.peperain}`;
+    return `Tip sent ${EMOJI.djAdi}`;
   }
 
   if (reason.startsWith('tip:from:')) {
-    return `Tip received ${EMOJI.peperain}`;
+    return `Tip received ${EMOJI.djAdi}`;
   }
 
   if (reason.startsWith('rain:out:')) {

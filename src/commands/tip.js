@@ -37,11 +37,11 @@ for (let i = 2; i <= MAX_RECIPIENTS; i += 1) {
 
 function formatTipMessage({ sender, recipients, amount, total }) {
   if (recipients.length === 1) {
-    return `${EMOJI.peperain} ${sender.toString()} tipped ${recipients[0].toString()} ${formatSats(amount)}`;
+    return `${EMOJI.djAdi} ${sender.toString()} tipped ${recipients[0].toString()} ${formatSats(amount)}`;
   }
 
   return [
-    `${EMOJI.peperain} ${sender.toString()} tipped ${recipients.length} users (${formatSats(total)} total)`,
+    `${EMOJI.djAdi} ${sender.toString()} tipped ${recipients.length} users (${formatSats(total)} total)`,
     ...recipients.map((user) => `${EMOJI.slice} ${user.toString()} +${formatSats(amount)}`),
   ].join('\n');
 }
@@ -119,7 +119,7 @@ async function execute(interaction) {
         batch.map((recipientUser) =>
           sendDm(
             recipientUser,
-            `${EMOJI.peperain} ${interaction.user.toString()} tipped you ${formatSats(amount)}`
+            `${EMOJI.djAdi} ${interaction.user.toString()} tipped you ${formatSats(amount)}`
           )
         )
       );
