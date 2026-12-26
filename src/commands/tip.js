@@ -5,27 +5,54 @@ const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/am
 const { buildEmbed, safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI } = require('../emoji');
 
+const MAX_RECIPIENTS = 7;
+const DM_BATCH_SIZE = 5;
+
 const data = new SlashCommandBuilder()
   .setName('tip')
-  .setDescription('Send sats to a user from your balance')
+  .setDescription('Send sats to one or more users from your balance')
   .setDMPermission(true)
-  .addUserOption((option) =>
-    option
-      .setName('user')
-      .setDescription('User to tip')
-      .setRequired(true)
-  )
   .addNumberOption((option) =>
     option
       .setName('amount')
-      .setDescription('Amount in satoshis (up to 2 decimals)')
+      .setDescription('Amount per user in satoshis (up to 2 decimals)')
       .setRequired(true)
       .setMinValue(MIN_AMOUNT)
+  )
+  .addUserOption((option) =>
+    option
+      .setName('user1')
+      .setDescription('User to tip')
+      .setRequired(true)
   );
 
+for (let i = 2; i <= MAX_RECIPIENTS; i += 1) {
+  data.addUserOption((option) =>
+    option
+      .setName(`user${i}`)
+      .setDescription(`Additional user to tip (${i})`)
+      .setRequired(false)
+  );
+}
+
+function formatTipMessage({ sender, recipients, amount, total }) {
+  if (recipients.length === 1) {
+    return `${EMOJI.peperain} ${sender.toString()} tipped ${recipients[0].toString()} ${formatSats(amount)}`;
+  }
+
+  return [
+    `${EMOJI.peperain} ${sender.toString()} tipped ${recipients.length} users ${formatSats(amount)} each (${formatSats(total)} total)`,
+    `${EMOJI.slice} ${recipients.map((user) => user.toString()).join(', ')}`,
+  ].join('\n');
+}
+
 async function execute(interaction) {
-  const recipientUser = interaction.options.getUser('user', true);
   const amount = parseAmount(interaction.options.getNumber('amount', true));
+  const rawUsers = [interaction.options.getUser('user1', true)];
+  for (let i = 2; i <= MAX_RECIPIENTS; i += 1) {
+    const extraUser = interaction.options.getUser(`user${i}`);
+    if (extraUser) rawUsers.push(extraUser);
+  }
 
   if (!(await safeDeferReply(interaction, { ephemeral: false }))) return;
 
@@ -39,20 +66,25 @@ async function execute(interaction) {
     return;
   }
 
-  if (recipientUser.bot) {
-    const embed = buildEmbed({
-      title: 'Tip Failed ⚠️',
-      description: 'You cannot tip bots.',
-      color: 0xe74c3c,
-    });
-    await safeEditReply(interaction, { embeds: [embed] });
-    return;
+  const seen = new Set();
+  const recipients = [];
+  for (const user of rawUsers) {
+    if (user.bot || user.id === interaction.user.id || seen.has(user.id)) continue;
+    seen.add(user.id);
+    recipients.push(user);
   }
 
-  if (recipientUser.id === interaction.user.id) {
+  if (recipients.length === 0) {
+    let description = 'No valid recipients to tip (cannot tip bots or yourself).';
+    if (rawUsers.every((user) => user.bot)) {
+      description = 'You cannot tip bots.';
+    } else if (rawUsers.every((user) => user.id === interaction.user.id)) {
+      description = 'You cannot tip yourself.';
+    }
+
     const embed = buildEmbed({
       title: 'Tip Failed ⚠️',
-      description: 'You cannot tip yourself.',
+      description,
       color: 0xe74c3c,
     });
     await safeEditReply(interaction, { embeds: [embed] });
@@ -64,7 +96,7 @@ async function execute(interaction) {
 
     const total = await applyTransfer({
       sender: { id: interaction.user.id, username: interaction.user.username },
-      recipients: [{ id: recipientUser.id, username: recipientUser.username }],
+      recipients: recipients.map((user) => ({ id: user.id, username: user.username })),
       amountPer: amount,
       reason: 'tip',
     });
@@ -73,13 +105,25 @@ async function execute(interaction) {
 
     await safeEditReply(
       interaction,
-      `${EMOJI.peperain} ${interaction.user.toString()} tipped ${recipientUser.toString()} ${formatSats(total)}`
+      formatTipMessage({
+        sender: interaction.user,
+        recipients,
+        amount,
+        total,
+      })
     );
 
-    await sendDm(
-      recipientUser,
-      `${EMOJI.peperain} ${interaction.user.toString()} tipped you ${formatSats(total)}`
-    );
+    for (let i = 0; i < recipients.length; i += DM_BATCH_SIZE) {
+      const batch = recipients.slice(i, i + DM_BATCH_SIZE);
+      await Promise.allSettled(
+        batch.map((recipientUser) =>
+          sendDm(
+            recipientUser,
+            `${EMOJI.peperain} ${interaction.user.toString()} tipped you ${formatSats(amount)}`
+          )
+        )
+      );
+    }
   } catch (error) {
     const embed = buildEmbed({
       title: 'Tip Failed ⚠️',
@@ -90,4 +134,4 @@ async function execute(interaction) {
   }
 }
 
-module.exports = { data, execute };
+module.exports = { data, execute, formatTipMessage };

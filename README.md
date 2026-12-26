@@ -66,8 +66,8 @@ Deployment steps are in [docs/deployment.md](docs/deployment.md).
   - Pay a BOLT11 invoice using your bot balance. Invoice must include an amount.
 - `/balance`
   - Shows your current balance and linked address.
-- `/tip user:<@user> amount:<sats>`
-  - Tip another user publicly from your balance.
+- `/tip amount:<sats> user1:<@user> [user2..user7:<@user>]`
+  - Tip one or more users (up to 7) publicly from your balance. `amount` is sent to each user.
 - `/rain amount:<sats> maxcount:<n> [role:<@role>]`
   - Send sats to recent active users in the current channel (scans up to the last 1000 messages), optionally restricted to users with a specific role.
 - `/drop amount:<sats> messageid:<id or link> reaction:<emoji>`
