@@ -41,8 +41,8 @@ function formatTipMessage({ sender, recipients, amount, total }) {
   }
 
   return [
-    `${EMOJI.peperain} ${sender.toString()} tipped ${recipients.length} users ${formatSats(amount)} each (${formatSats(total)} total)`,
-    `${EMOJI.slice} ${recipients.map((user) => user.toString()).join(', ')}`,
+    `${EMOJI.peperain} ${sender.toString()} tipped ${recipients.length} users (${formatSats(total)} total)`,
+    ...recipients.map((user) => `${EMOJI.slice} ${user.toString()} +${formatSats(amount)}`),
   ].join('\n');
 }
 
