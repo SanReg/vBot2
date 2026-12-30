@@ -533,6 +533,11 @@ async function handleSliceButton(interaction) {
   );
 
   scheduleBoardUpdate(interaction.message, outcome.drop, outcome.isFinished);
+
+  await sendDm(
+    interaction.user,
+    `${icon} You claimed **${formatSats(outcome.amount)}** from <@${outcome.drop.hostId}>'s slice drop!`
+  );
 }
 
 module.exports = {
