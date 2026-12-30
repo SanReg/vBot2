@@ -1,5 +1,6 @@
 const { registerCommands } = require('../commands');
 const { resumeMinedrops } = require('../commands/minedrop');
+const { resumeSliceDrops } = require('../commands/slice');
 const { resumePendingInvoices } = require('../services/depositWatcher');
 const { setBotStatus } = require('../utils/status');
 
@@ -20,6 +21,11 @@ async function execute(client) {
     await resumeMinedrops(client);
   } catch (error) {
     console.error('Failed to resume minedrops:', error);
+  }
+  try {
+    await resumeSliceDrops(client);
+  } catch (error) {
+    console.error('Failed to resume slice drops:', error);
   }
 }
 

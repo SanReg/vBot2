@@ -1,10 +1,11 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { ensureUser, applyTransfer } = require('../services/wallet');
 const { truncateText, formatSats } = require('../utils/format');
-const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/amount');
+const { invalidAmountMessage, parseAmount } = require('../utils/amount');
 const { buildEmbed, safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI } = require('../emoji');
 
+const MIN_TIP_AMOUNT = 1;
 const MAX_RECIPIENTS = 7;
 const DM_BATCH_SIZE = 5;
 
@@ -17,7 +18,7 @@ const data = new SlashCommandBuilder()
       .setName('amount')
       .setDescription('Amount per user in satoshis (up to 2 decimals)')
       .setRequired(true)
-      .setMinValue(MIN_AMOUNT)
+      .setMinValue(MIN_TIP_AMOUNT)
   )
   .addUserOption((option) =>
     option
@@ -47,7 +48,7 @@ function formatTipMessage({ sender, recipients, amount, total }) {
 }
 
 async function execute(interaction) {
-  const amount = parseAmount(interaction.options.getNumber('amount', true));
+  const amount = parseAmount(interaction.options.getNumber('amount', true), MIN_TIP_AMOUNT);
   const rawUsers = [interaction.options.getUser('user1', true)];
   for (let i = 2; i <= MAX_RECIPIENTS; i += 1) {
     const extraUser = interaction.options.getUser(`user${i}`);
@@ -59,7 +60,7 @@ async function execute(interaction) {
   if (amount === null) {
     const embed = buildEmbed({
       title: 'Tip Failed ⚠️',
-      description: INVALID_AMOUNT_MESSAGE,
+      description: invalidAmountMessage(MIN_TIP_AMOUNT),
       color: 0xe74c3c,
     });
     await safeEditReply(interaction, { embeds: [embed] });

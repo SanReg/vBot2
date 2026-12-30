@@ -22,7 +22,7 @@ async function createMinedrop({ id, host, amount, tiles, treasureIndex, channelI
 
   try {
     await clientDb.query('begin');
-    await debitBalanceTx(clientDb, host.id, host.username, amount, 'minedrop');
+    await debitBalanceTx(clientDb, host.id, host.username, amount, 'minedrop:out');
     await clientDb.query(
       'insert into minedrops (id, host_id, amount_sats, tiles, treasure_index, channel_id, expires_at) values ($1, $2, $3, $4, $5, $6, $7)',
       [id, host.id, amount, tiles, treasureIndex, channelId, expiresAt]
@@ -81,9 +81,10 @@ async function settle(deleteSql, deleteParams, payee, reason) {
       drop.amount,
       payeeId,
     ]);
+    const ledgerReason = typeof reason === 'function' ? reason(drop) : reason;
     await clientDb.query(
       'insert into balance_ledger (discord_id, delta_sats, reason) values ($1, $2, $3)',
-      [payeeId, drop.amount, reason]
+      [payeeId, drop.amount, ledgerReason]
     );
     await clientDb.query('commit');
     return drop;
@@ -101,7 +102,7 @@ async function claimMinedrop(id, user, index) {
     'delete from minedrops where id = $1 and treasure_index = $2 and not ($3 = any(tried_users)) returning *',
     [id, index, user.id],
     user,
-    'minedrop_claim:reversal'
+    (drop) => `minedrop:from:${drop.hostId}`
   );
 }
 

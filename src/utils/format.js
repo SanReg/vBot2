@@ -47,6 +47,30 @@ function formatReason(reason) {
     return `Drop received ${EMOJI.bump}`;
   }
 
+  if (reason.startsWith('slice:out:')) {
+    return `Slice drop ${EMOJI.slice}`;
+  }
+
+  if (reason.startsWith('slice:from:')) {
+    return `Slice claimed ${EMOJI.slice}`;
+  }
+
+  if (reason === 'slice:reversal') {
+    return `Slice drop refunded ${EMOJI.slice}`;
+  }
+
+  if (reason === 'minedrop' || reason.startsWith('minedrop:out')) {
+    return `Minedrop created ${EMOJI.bump}`;
+  }
+
+  if (reason.startsWith('minedrop:from:') || reason === 'minedrop_claim:reversal') {
+    return `Minedrop won ${EMOJI.crown}`;
+  }
+
+  if (reason === 'minedrop:reversal') {
+    return `Minedrop refunded ${EMOJI.mineMiss}`;
+  }
+
   if (reason === 'withdraw') {
     return `Withdrawal ${EMOJI.purpleflame}`;
   }

@@ -1,11 +1,12 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getBlockedIds } = require('../services/blocks');
-const { ensureUser, applyTransfer } = require('../services/wallet');
+const { ensureUser, getBalance, applyTransfer } = require('../services/wallet');
 const { truncateText, formatSats } = require('../utils/format');
-const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/amount');
+const { invalidAmountMessage, parseAmount, multiplyAmount } = require('../utils/amount');
 const { buildEmbed, safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI } = require('../emoji');
 
+const MIN_RAIN_AMOUNT = 1;
 const MAX_MESSAGES_TO_SCAN = 1000;
 const MEMBER_FETCH_BATCH_SIZE = 100;
 const MEMBER_FETCH_TIMEOUT_MS = 15_000;
@@ -19,7 +20,7 @@ const data = new SlashCommandBuilder()
       .setName('amount')
       .setDescription('Amount per user in satoshis (up to 2 decimals)')
       .setRequired(true)
-      .setMinValue(MIN_AMOUNT)
+      .setMinValue(MIN_RAIN_AMOUNT)
   )
   .addIntegerOption((option) =>
     option
@@ -102,7 +103,7 @@ async function getRecentRecipients(channel, excludeId, count, blockedIds, roleId
 }
 
 async function execute(interaction) {
-  const amount = parseAmount(interaction.options.getNumber('amount', true));
+  const amount = parseAmount(interaction.options.getNumber('amount', true), MIN_RAIN_AMOUNT);
   const maxcount = interaction.options.getInteger('maxcount', true);
   const role = interaction.options.getRole('role');
 
@@ -111,21 +112,12 @@ async function execute(interaction) {
   if (amount === null) {
     const embed = buildEmbed({
       title: 'Rain Failed ⚠️',
-      description: INVALID_AMOUNT_MESSAGE,
+      description: invalidAmountMessage(MIN_RAIN_AMOUNT),
       color: 0xe74c3c,
     });
     await safeEditReply(interaction, { embeds: [embed] });
     return;
   }
-
-  const preparingEmbed = buildEmbed({
-    title: `${EMOJI.rain} Preparing Rain`,
-    description: role
-      ? `${EMOJI.peperain} Scanning channel for active users with <@&${role.id}>...`
-      : `${EMOJI.peperain} Scanning channel for active users...`,
-    color: 0x8e44ad,
-  });
-  await safeEditReply(interaction, { embeds: [preparingEmbed] });
 
   if (!interaction.inGuild() || !interaction.guild || !interaction.channel || !interaction.channel.isTextBased()) {
     const embed = buildEmbed({
@@ -138,6 +130,27 @@ async function execute(interaction) {
   }
 
   try {
+    const maxTotal = multiplyAmount(amount, maxcount);
+    const balance = await getBalance(interaction.user.id);
+    if (balance < maxTotal) {
+      const embed = buildEmbed({
+        title: 'Rain Failed ⚠️',
+        description: `Insufficient balance. Needed ${formatSats(maxTotal)} for up to ${maxcount} ${maxcount === 1 ? 'user' : 'users'}.`,
+        color: 0xe74c3c,
+      });
+      await safeEditReply(interaction, { embeds: [embed] });
+      return;
+    }
+
+    const preparingEmbed = buildEmbed({
+      title: `${EMOJI.rain} Preparing Rain`,
+      description: role
+        ? `${EMOJI.peperain} Scanning channel for active users with <@&${role.id}>...`
+        : `${EMOJI.peperain} Scanning channel for active users...`,
+      color: 0x8e44ad,
+    });
+    await safeEditReply(interaction, { embeds: [preparingEmbed] });
+
     const blockedIds = await getBlockedIds(interaction.user.id);
     const recipients = await getRecentRecipients(
       interaction.channel,

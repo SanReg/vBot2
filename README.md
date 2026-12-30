@@ -74,6 +74,8 @@ Deployment steps are in [docs/deployment.md](docs/deployment.md).
   - Send `amount` to each user who reacted to a message (any reaction, or only `reaction` if given). Skips bots, yourself and anyone on your blocklist; limited to the first 50 users.
 - `/minedrop amount:<sats> tiles:<2x2|3x3|4x4|5x5> duration:<5m|2h|24h>`
   - Drop sats on a board of hidden squares; the first user to click the treasure square wins. One try per user. Unclaimed drops expire after `duration` (default 5 minutes, 1 minute to 24 hours) and refund the host. Open drops are stored in the `minedrops` table, so they survive a restart.
+- `/slice amount:<sats> slices:<2-50> type:<random|even> [duration:<5m|2h|24h>] [note:<text>]`
+  - Drop a pot of sats split into `slices` claimable pieces (either lucky random slices or an even split). Players race to click **Grab a Slice** (one per user; host and blocked users cannot claim). Unclaimed sats automatically refund to the host when `duration` expires. Open drops are stored in `slice_drops` so they survive restarts.
 - `/block add user:<@user>` / `/block remove user:<@user>` / `/block list`
   - Manage your blocklist (up to 100 users). Blocked users are skipped by your `/rain` and `/drop` and cannot play your `/minedrop`. One-way: it does not affect what you receive from them, and `/tip` still works. Admins can view a user's blocklist from `/userstats`.
 - `/history`
@@ -85,7 +87,7 @@ Deployment steps are in [docs/deployment.md](docs/deployment.md).
 
 ## Amounts
 
-Balances are kept to two decimal places. `/tip`, `/rain` and `/minedrop` accept amounts such as `0.25` (minimum `0.01`). `/deposit`, `/withdraw` and `/pay` work in whole sats only, so a fractional remainder can be tipped but not withdrawn on its own.
+Balances are kept to two decimal places. `/tip`, `/rain`, and `/drop` have a minimum of `1` sat per user, `/minedrop` has a minimum of `5` sats, and `/slice` has a minimum of `50` sats (all accept up to 2 decimals). `/deposit`, `/withdraw` and `/pay` work in whole sats only, so a fractional remainder can be spent in-server but not withdrawn on its own.
 
 ## Rain selection
 

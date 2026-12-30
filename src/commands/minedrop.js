@@ -18,9 +18,11 @@ const {
 } = require('../services/minedrops');
 const { isBlocked } = require('../services/blocks');
 const { formatSats } = require('../utils/format');
-const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/amount');
+const { invalidAmountMessage, parseAmount } = require('../utils/amount');
 const { safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI, EMOJI_ID } = require('../emoji');
+
+const MIN_MINEDROP_AMOUNT = 5;
 
 // Square boards only; 25 is the most buttons a Discord message can hold.
 const TILE_CHOICES = [
@@ -44,7 +46,7 @@ const data = new SlashCommandBuilder()
       .setName('amount')
       .setDescription('Amount in satoshis (up to 2 decimals)')
       .setRequired(true)
-      .setMinValue(MIN_AMOUNT)
+      .setMinValue(MIN_MINEDROP_AMOUNT)
   )
   .addIntegerOption((option) =>
     option
@@ -167,7 +169,7 @@ async function resumeMinedrops(client) {
 }
 
 async function execute(interaction) {
-  const amount = parseAmount(interaction.options.getNumber('amount', true));
+  const amount = parseAmount(interaction.options.getNumber('amount', true), MIN_MINEDROP_AMOUNT);
   const tiles = interaction.options.getInteger('tiles') || DEFAULT_TILES;
 
   const durationMs = parseDuration(interaction.options.getString('duration'));
@@ -175,7 +177,7 @@ async function execute(interaction) {
   if (!(await safeDeferReply(interaction))) return;
 
   if (amount === null) {
-    await safeEditReply(interaction, { content: INVALID_AMOUNT_MESSAGE });
+    await safeEditReply(interaction, { content: invalidAmountMessage(MIN_MINEDROP_AMOUNT) });
     return;
   }
 
@@ -206,7 +208,7 @@ async function execute(interaction) {
     const insufficient = error.message === 'Insufficient balance.';
     if (!insufficient) console.error('Failed to create minedrop:', error.message);
     const message = insufficient
-      ? `Insufficient balance. Needed **${formatSats(amount)}** ${EMOJI.sats}.`
+      ? `Insufficient balance. Needed **${formatSats(amount)}**.`
       : 'Unable to reserve balance.';
     await safeEditReply(interaction, { content: message });
     return;

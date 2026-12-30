@@ -15,6 +15,7 @@ const commandModules = [
   require('./link'),
   require('./pay'),
   require('./minedrop'),
+  require('./slice'),
   require('./block'),
   require('./admin'),
   require('./userstats'),

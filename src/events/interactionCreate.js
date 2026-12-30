@@ -2,6 +2,7 @@ const { MessageFlags } = require('discord.js');
 const { commands } = require('../commands');
 const { handleCopyInvoiceButton } = require('../commands/deposit');
 const { handleMinedropButton } = require('../commands/minedrop');
+const { SLICE_BUTTON_PREFIX, handleSliceButton } = require('../commands/slice');
 const { handleAdminWithdrawalsButton } = require('../commands/admin');
 const { BLOCKLIST_BUTTON_PREFIX, handleUserBlocklistButton } = require('../commands/userstats');
 const { safeEditReply } = require('../utils/interactions');
@@ -16,6 +17,11 @@ async function handleButton(interaction) {
 
   if (customId.startsWith('minedrop:click:')) {
     await handleMinedropButton(interaction);
+    return;
+  }
+
+  if (customId.startsWith(SLICE_BUTTON_PREFIX)) {
+    await handleSliceButton(interaction);
     return;
   }
 

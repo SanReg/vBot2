@@ -54,10 +54,28 @@ alter table users alter column balance_sats type numeric(20,2);
 alter table balance_ledger alter column delta_sats type numeric(20,2);
 alter table minedrops alter column amount_sats type numeric(20,2);
 
--- One-way blocks: the blocker's rains skip blocked_id, and blocked_id cannot play the blocker's minedrops.
+-- One-way blocks: the blocker's rains skip blocked_id, and blocked_id cannot play the blocker's minedrops or slice drops.
 create table if not exists user_blocks (
   blocker_id text not null,
   blocked_id text not null,
   created_at timestamptz not null default now(),
   primary key (blocker_id, blocked_id)
+);
+
+-- Open slice drops only: deleted once all slices are claimed or the drop expires.
+create table if not exists slice_drops (
+  id uuid primary key,
+  host_id text not null,
+  host_username text not null,
+  total_sats numeric(20,2) not null,
+  remaining_sats numeric(20,2) not null,
+  total_slices integer not null,
+  distribution_type text not null,
+  note text,
+  slice_amounts numeric(20,2)[] not null,
+  claims jsonb not null default '[]'::jsonb,
+  channel_id text not null,
+  message_id text,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
 );

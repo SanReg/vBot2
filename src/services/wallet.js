@@ -9,6 +9,11 @@ async function ensureUser(discordId, discordUsername) {
   );
 }
 
+async function getBalance(discordId) {
+  const result = await query('select balance_sats from users where discord_id = $1', [discordId]);
+  return result.rows[0] ? Number(result.rows[0].balance_sats) : 0;
+}
+
 async function recordInvoice(discordId, amountSats, hash, invoiceText) {
   await query(
     'insert into lightning_invoices (discord_id, amount_sats, hash, invoice_text) values ($1, $2, $3, $4) on conflict (hash) do nothing',
@@ -190,6 +195,7 @@ async function refundWithdrawBalance(discordId, amountSats, reason = 'withdraw')
 
 module.exports = {
   ensureUser,
+  getBalance,
   recordInvoice,
   creditInvoiceIfPaid,
   applyTransfer,

@@ -2,10 +2,11 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getBlockedIds } = require('../services/blocks');
 const { ensureUser, applyTransfer } = require('../services/wallet');
 const { truncateText, formatSats } = require('../utils/format');
-const { MIN_AMOUNT, INVALID_AMOUNT_MESSAGE, parseAmount } = require('../utils/amount');
+const { invalidAmountMessage, parseAmount } = require('../utils/amount');
 const { buildEmbed, safeDeferReply, safeEditReply, sendDm } = require('../utils/interactions');
 const { EMOJI } = require('../emoji');
 
+const MIN_DROP_AMOUNT = 1;
 const MAX_RECIPIENTS = 50;
 
 const data = new SlashCommandBuilder()
@@ -17,7 +18,7 @@ const data = new SlashCommandBuilder()
       .setName('amount')
       .setDescription('Amount per user in satoshis (up to 2 decimals)')
       .setRequired(true)
-      .setMinValue(MIN_AMOUNT)
+      .setMinValue(MIN_DROP_AMOUNT)
   )
   .addStringOption((option) =>
     option
@@ -97,14 +98,14 @@ function fail(interaction, description) {
 }
 
 async function execute(interaction) {
-  const amount = parseAmount(interaction.options.getNumber('amount', true));
+  const amount = parseAmount(interaction.options.getNumber('amount', true), MIN_DROP_AMOUNT);
   const messageRef = parseMessageRef(interaction.options.getString('messageid', true));
   const reactionInput = interaction.options.getString('reaction');
 
   if (!(await safeDeferReply(interaction, { ephemeral: false }))) return;
 
   if (amount === null) {
-    await fail(interaction, INVALID_AMOUNT_MESSAGE);
+    await fail(interaction, invalidAmountMessage(MIN_DROP_AMOUNT));
     return;
   }
 
